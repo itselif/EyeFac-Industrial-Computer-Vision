@@ -42,15 +42,15 @@ export const MODULES: ModuleInfo[] = [
   },
   {
     id: "counter",
-    name: "Production Line Counter & Jam Alert",
-    badge: "ByteTrack + Debounce",
-    metricLabel: "Items Counted",
+    name: "Smart Parking Occupancy Monitor",
+    badge: "Classic OpenCV + ROI",
+    metricLabel: "Empty Spots",
     why: {
-      title: "Persistent IDs with debounced line crossing",
+      title: "Canny edge density + hysteresis filtering",
       points: [
-        "ByteTrack associates detections across frames, keeping stable IDs even for low-confidence boxes.",
-        "Each ID is counted once when its centroid crosses the virtual line; a debounce window prevents double counts from jitter.",
-        "If no crossing happens within the expected cycle time, a JAM alert fires so operators can react before backlog builds.",
+        "Over 100 parking slots are mapped via custom ROI coordinates with inner-padding to ignore adjacent vehicle edges during minor camera jitter.",
+        "Frames are converted to grayscale, smoothed with Gaussian blur, and processed with Canny edge detection to separate smooth asphalt from vehicle contours.",
+        "Dual-threshold hysteresis (3.2% occupy / 2.0% free) and a 15-frame temporal filter eliminate pedestrian false positives and dark-vehicle flicker on pure CPU.",
       ],
     },
   },

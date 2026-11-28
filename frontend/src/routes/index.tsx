@@ -10,9 +10,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "EyeFac — Industrial Computer Vision & Safety Analytics" },
-      { name: "description", content: "Live CV safety dashboard: forklift proximity, exit obstruction and line counting." },
+      { name: "description", content: "Live CV safety dashboard: forklift proximity, exit obstruction and smart parking occupancy." },
       { property: "og:title", content: "EyeFac — Industrial Computer Vision & Safety Analytics" },
-      { property: "og:description", content: "Live CV safety dashboard: forklift proximity, exit obstruction and line counting." },
+      { property: "og:description", content: "Live CV safety dashboard: forklift proximity, exit obstruction and smart parking occupancy." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -31,7 +31,7 @@ interface Status {
 interface LogEntry { time: string; message: string; level: "alert" | "info" }
 
 const SOURCES: { id: SourceType; label: string; icon: typeof Film }[] = [
-  { id: "sample", label: "Sample Factory Video", icon: Film },
+  { id: "sample", label: "Sample Demo Video", icon: Film },
   { id: "upload", label: "Upload Video File", icon: Upload },
   { id: "webcam", label: "Live Webcam", icon: Camera },
 ];
@@ -39,7 +39,7 @@ const SOURCES: { id: SourceType; label: string; icon: typeof Film }[] = [
 const now = () => new Date().toLocaleTimeString([], { hour12: false });
 
 function Index() {
-  const [moduleId, setModuleId] = useState<ModuleId>("proximity");
+  const [moduleId, setModuleId] = useState<ModuleId>("counter");
   const [source, setSource] = useState<SourceType>("sample");
   const [running, setRunning] = useState(false);
   const [streamKey, setStreamKey] = useState(0);
@@ -50,6 +50,11 @@ function Index() {
   const [fileName, setFileName] = useState<string | null>(null);
   const lastStatus = useRef<string | undefined>(undefined);
   const mod = MODULES.find((m) => m.id === moduleId) ?? MODULES[0]!;
+
+  // Smart Parking modülünde sabit kamera koordinatları kullanıldığı için sadece Sample Video açık kalır
+  const availableSources = moduleId === "counter"
+    ? SOURCES.filter((s) => s.id === "sample")
+    : SOURCES;
 
   const addLog = (message: string, level: LogEntry["level"] = "info") =>
     setLog((l) => [{ time: now(), message, level }, ...l].slice(0, 40));
@@ -128,8 +133,15 @@ function Index() {
           {MODULES.map((m, i) => {
             const active = m.id === moduleId;
             return (
-              <button key={m.id} onClick={() => { setModuleId(m.id); setRunning(false); }}
-                className={`w-full rounded-lg border p-3 text-left transition-colors ${active ? "border-primary bg-card" : "border-border bg-muted hover:bg-card"}`}>
+              <button
+                key={m.id}
+                onClick={() => {
+                  setModuleId(m.id);
+                  setRunning(false);
+                  if (m.id === "counter") setSource("sample");
+                }}
+                className={`w-full rounded-lg border p-3 text-left transition-colors ${active ? "border-primary bg-card" : "border-border bg-muted hover:bg-card"}`}
+              >
                 <div className="flex items-start gap-2">
                   <span className={`font-mono text-xs ${active ? "text-primary" : "text-muted-foreground"}`}>0{i + 1}</span>
                   <div className="min-w-0">
@@ -144,14 +156,14 @@ function Index() {
 
         <main className="min-w-0 space-y-3">
           <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-muted p-1">
-            {SOURCES.map(({ id, label, icon: Icon }) => (
+            {availableSources.map(({ id, label, icon: Icon }) => (
               <button key={id} onClick={() => { setSource(id); setRunning(false); }}
                 className={`flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${source === id ? "bg-card text-primary" : "text-muted-foreground hover:text-foreground"}`}>
                 <Icon className="size-4" /> {label}
               </button>
             ))}
           </div>
-          {source === "upload" && (
+          {source === "upload" && moduleId !== "counter" && (
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border bg-muted px-4 py-3 text-sm text-muted-foreground hover:border-primary">
               <Upload className="size-4" /> {fileName ?? "Choose a video file (.mp4, .avi, .mov)"}
               <input type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadFile(f); }} />
