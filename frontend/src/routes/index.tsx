@@ -51,7 +51,6 @@ function Index() {
   const lastStatus = useRef<string | undefined>(undefined);
   const mod = MODULES.find((m) => m.id === moduleId) ?? MODULES[0]!;
 
-  // Smart Parking modülünde sabit kamera koordinatları kullanıldığı için sadece Sample Video açık kalır
   const availableSources = moduleId === "counter"
     ? SOURCES.filter((s) => s.id === "sample")
     : SOURCES;
@@ -68,10 +67,12 @@ function Index() {
         const d = (await r.json()) as Status;
         if (!alive) return;
         setConnected(true);
-        setStatus(d);
-        const s = d.status?.toUpperCase();
-        if (s === "ALERT" && lastStatus.current !== "ALERT") addLog(`${mod.name}: ALERT raised`, "alert");
-        lastStatus.current = s;
+        if (running) {
+          setStatus(d);
+          const s = d.status?.toUpperCase();
+          if (s === "ALERT" && lastStatus.current !== "ALERT") addLog(`${mod.name}: ALERT raised`, "alert");
+          lastStatus.current = s;
+        }
       } catch {
         if (alive) setConnected(false);
       }
@@ -79,10 +80,21 @@ function Index() {
     void tick();
     const id = setInterval(tick, 1000);
     return () => { alive = false; clearInterval(id); };
-  }, [mod.name]);
+  }, [mod.name, running]);
 
-  const start = () => { setRunning(true); setStreamKey((k) => k + 1); addLog(`Started ${mod.name} (${source})`); };
-  const stop = () => { setRunning(false); addLog("Analysis stopped"); };
+  const start = () => {
+    setRunning(true);
+    setStreamKey((k) => k + 1);
+    addLog(`Started ${mod.name} (${source})`);
+  };
+
+  const stop = () => {
+    setRunning(false);
+    setStatus({});
+    lastStatus.current = undefined;
+    addLog("Analysis stopped");
+  };
+
   const reset = async () => {
     try {
       await fetch(`${API_BASE}/reset/${moduleId}`, { method: "POST" });
@@ -91,6 +103,7 @@ function Index() {
       addLog("Reset failed — backend unreachable", "alert");
     }
   };
+
   const uploadFile = async (f: File) => {
     setFileName(f.name);
     const fd = new FormData(); fd.append("file", f);
@@ -98,8 +111,8 @@ function Index() {
     catch { addLog("Upload failed — backend unreachable", "alert"); }
   };
 
-  const isAlert = status.status?.toUpperCase() === "ALERT";
-  const metric = status.distance ?? status.count ?? status.metric;
+  const isAlert = running && status.status?.toUpperCase() === "ALERT";
+  const metric = running ? (status.distance ?? status.count ?? status.metric) : undefined;
   const alerts: LogEntry[] = [
     ...(status.alerts ?? []).map((a) => ({ time: a.time ?? a.timestamp ?? "", message: a.message ?? "Alert", level: "alert" as const })),
     ...log,
@@ -137,7 +150,7 @@ function Index() {
                 key={m.id}
                 onClick={() => {
                   setModuleId(m.id);
-                  setRunning(false);
+                  stop();
                   if (m.id === "counter") setSource("sample");
                 }}
                 className={`w-full rounded-lg border p-3 text-left transition-colors ${active ? "border-primary bg-card" : "border-border bg-muted hover:bg-card"}`}
@@ -157,7 +170,7 @@ function Index() {
         <main className="min-w-0 space-y-3">
           <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-muted p-1">
             {availableSources.map(({ id, label, icon: Icon }) => (
-              <button key={id} onClick={() => { setSource(id); setRunning(false); }}
+              <button key={id} onClick={() => { setSource(id); stop(); }}
                 className={`flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${source === id ? "bg-card text-primary" : "text-muted-foreground hover:text-foreground"}`}>
                 <Icon className="size-4" /> {label}
               </button>
@@ -196,9 +209,11 @@ function Index() {
             <button onClick={stop} disabled={!running} className="inline-flex items-center gap-2 rounded-md bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50">
               <Square className="size-4" /> Stop
             </button>
-            <button onClick={reset} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
-              <RotateCcw className="size-4" /> Reset Baseline / Counter
-            </button>
+            {moduleId !== "counter" && (
+              <button onClick={reset} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
+                <RotateCcw className="size-4" /> Reset Baseline / Counter
+              </button>
+            )}
           </div>
         </main>
 
@@ -217,7 +232,7 @@ function Index() {
             </div>
             <div className="rounded-lg border border-border bg-card p-4">
               <p className="flex items-center gap-1 text-xs text-muted-foreground"><Gauge className="size-3" /> FPS</p>
-              <p className="mt-1 font-mono text-2xl font-semibold text-primary">{status.fps != null ? status.fps.toFixed(1) : "—"}</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-primary">{running && status.fps != null ? status.fps.toFixed(1) : "—"}</p>
             </div>
           </div>
 

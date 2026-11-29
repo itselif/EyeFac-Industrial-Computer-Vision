@@ -18,7 +18,7 @@ class ParkingLotMonitor:
         self.is_occupied = [False] * len(self.spots)
         self.occupied_counters = [0] * len(self.spots)
         self.confirm_frames = 15
-        self.initialized = False      # İlk karede bekleme yapmadan anında tespit için
+        self.initialized = False
 
     def process_frame(self, frame):
         frame = cv2.resize(frame, (960, 540))
@@ -46,7 +46,6 @@ class ParkingLotMonitor:
             edge_pixels = np.count_nonzero(spot_edges)
             edge_ratio = (edge_pixels / spot_edges.size) * 100
 
-            # İlk karede zaten park halinde olan arabaları hiç bekletmeden doğrudan Dolu işaretle
             if not self.initialized:
                 if edge_ratio >= self.occupy_threshold:
                     self.is_occupied[idx] = True
@@ -76,9 +75,18 @@ class ParkingLotMonitor:
         occupied_count = total_spots - free_count
         status = "ALERT" if free_count == 0 else "SAFE"
 
-        cv2.rectangle(frame, (10, 10), (470, 52), (15, 23, 42), -1)
-        info_text = f"Bos Yer: {free_count} | Dolu: {occupied_count} | Toplam: {total_spots}"
-        cv2.putText(frame, info_text, (20, 38),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+        # Sağ üst köşeye yarı saydam, modern bilgi kartı çiz (LIVE etiketiyle çakışmaz)
+        overlay = frame.copy()
+        x1, y1, x2, y2 = 555, 12, 948, 52
+        cv2.rectangle(overlay, (x1, y1), (x2, y2), (15, 23, 42), -1)
+        cv2.addWeighted(overlay, 0.78, frame, 0.22, 0, frame)
+
+        # Kartın sol kenarına ince yeşil vurgu çizgisi ve ince çerçeve
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (51, 65, 85), 1)
+        cv2.rectangle(frame, (x1, y1), (x1 + 4, y2), (16, 185, 129), -1)
+
+        info_text = f"Bos: {free_count}  |  Dolu: {occupied_count}  |  Toplam: {total_spots}"
+        cv2.putText(frame, info_text, (x1 + 14, y1 + 26),
+                    cv2.FONT_HERSHEY_DUPLEX, 0.58, (248, 250, 252), 1, cv2.LINE_AA)
 
         return frame, status, free_count
