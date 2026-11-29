@@ -1,5 +1,5 @@
-export type ModuleId = "proximity" | "obstacle" | "counter";
-export type SourceType = "sample" | "upload" | "webcam";
+export type ModuleId = "proximity" | "sorting" | "counter";
+export type SourceType = "sample" | "upload";
 
 export const API_BASE = "http://localhost:8000";
 
@@ -14,29 +14,29 @@ export interface ModuleInfo {
 export const MODULES: ModuleInfo[] = [
   {
     id: "proximity",
-    name: "Forklift & Pedestrian Proximity",
-    badge: "YOLOv11 + Geometry",
+    name: "Forklift & Worker Proximity",
+    badge: "Custom YOLO + ByteTrack",
     metricLabel: "Min Distance",
     why: {
-      title: "Deep detection + planar geometry",
+      title: "Dual-Model Detection + ByteTrack + Cabin Geometry",
       points: [
-        "YOLOv11 detects forklifts and people in each frame with high recall, even under motion blur and partial occlusion.",
-        "Bounding-box foot points are projected onto the floor plane via a homography, turning pixel gaps into real-world metres.",
-        "A configurable safety radius triggers an ALERT when any pedestrian enters a forklift's danger zone — no extra sensors required.",
+        "Combines a custom fine-tuned forklift YOLO model with YOLOv11n + ByteTrack to assign persistent Worker IDs across frames.",
+        "Filters out forklift drivers using cabin containment ratio and ground-elevation geometry so only floor workers trigger proximity alerts.",
+        "Computes real-time ground-plane Euclidean distance per worker and lists individual breach distances on alert.",
       ],
     },
   },
   {
-    id: "obstacle",
-    name: "Emergency Exit Obstacle Check",
-    badge: "Classic OpenCV",
-    metricLabel: "Zone Occupancy",
+    id: "sorting",
+    name: "Conveyor Parcel Sorting & Inspection",
+    badge: "OpenCV + Homography + Centroid",
+    metricLabel: "Counted Parcels",
     why: {
-      title: "Baseline differencing, no training data",
+      title: "Bird's-Eye Homography + HSV Label Inspection + Directional Tracking",
       points: [
-        "A clean reference frame of the exit zone is captured as the baseline (resettable at any time).",
-        "Grayscale absdiff + Gaussian blur + thresholding and morphology isolate new objects inside the ROI polygon.",
-        "If the changed area stays above threshold for N seconds, the exit is flagged as blocked. Lightweight enough for edge CPUs.",
+        "Applies a four-point perspective homography transform (warpPerspective) to map the angled conveyor belt into a rectified top-down plane, eliminating perspective distortion and background clutter.",
+        "Segments shipping labels via HSV brightness thresholding with morphological closing, classifies packaging types (Carton Box, Blue Wrap, White Box, Dark Wrap), and checks label visibility (LABEL OK / SMALL LABEL).",
+        "Links detections across frames via directional centroid matching (right-to-left motion filter) and assigns sequential parcel IDs (PKG-01, PKG-02...) upon crossing the virtual count line.",
       ],
     },
   },
@@ -46,7 +46,7 @@ export const MODULES: ModuleInfo[] = [
     badge: "Classic OpenCV + ROI",
     metricLabel: "Empty Spots",
     why: {
-      title: "Canny edge density + hysteresis filtering",
+      title: "Canny Edge Density + Hysteresis Filtering",
       points: [
         "Over 100 parking slots are mapped via custom ROI coordinates with inner-padding to ignore adjacent vehicle edges during minor camera jitter.",
         "Frames are converted to grayscale, smoothed with Gaussian blur, and processed with Canny edge detection to separate smooth asphalt from vehicle contours.",

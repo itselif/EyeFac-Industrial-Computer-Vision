@@ -33,7 +33,6 @@ interface LogEntry { time: string; message: string; level: "alert" | "info" }
 const SOURCES: { id: SourceType; label: string; icon: typeof Film }[] = [
   { id: "sample", label: "Sample Demo Video", icon: Film },
   { id: "upload", label: "Upload Video File", icon: Upload },
-  { id: "webcam", label: "Live Webcam", icon: Camera },
 ];
 
 const now = () => new Date().toLocaleTimeString([], { hour12: false });
@@ -50,6 +49,23 @@ function Index() {
   const [fileName, setFileName] = useState<string | null>(null);
   const lastStatus = useRef<string | undefined>(undefined);
   const mod = MODULES.find((m) => m.id === moduleId) ?? MODULES[0]!;
+
+  // Güncel mimariye uygun teknik açıklama (özellikle Forklift Proximity modülü için)
+  const whyContent = moduleId === "proximity"
+    ? {
+        badge: "Custom YOLO + YOLOv11n + ByteTrack",
+        title: "Dual-Model Forklift & Worker Proximity Analytics",
+        points: [
+          "Uses a dedicated fine-tuned YOLO model for forklifts paired with YOLOv11n + ByteTrack for persistent Worker ID tracking.",
+          "Applies cabin containment & ground-elevation geometry to isolate forklift operators from floor pedestrians.",
+          "Computes real-time ground-plane Euclidean distance per worker and flags individual breach distances on alert.",
+        ],
+      }
+    : {
+        badge: mod.badge,
+        title: mod.why.title,
+        points: mod.why.points,
+      };
 
   const availableSources = moduleId === "counter"
     ? SOURCES.filter((s) => s.id === "sample")
@@ -113,6 +129,8 @@ function Index() {
 
   const isAlert = running && status.status?.toUpperCase() === "ALERT";
   const metric = running ? (status.distance ?? status.count ?? status.metric) : undefined;
+  const isWorkerAlertList = typeof metric === "string" && metric.includes("Worker");
+
   const alerts: LogEntry[] = [
     ...(status.alerts ?? []).map((a) => ({ time: a.time ?? a.timestamp ?? "", message: a.message ?? "Alert", level: "alert" as const })),
     ...log,
@@ -145,6 +163,7 @@ function Index() {
           <p className="px-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Vision Modules</p>
           {MODULES.map((m, i) => {
             const active = m.id === moduleId;
+            const displayBadge = m.id === "proximity" ? "Custom YOLO + ByteTrack" : m.badge;
             return (
               <button
                 key={m.id}
@@ -159,7 +178,7 @@ function Index() {
                   <span className={`font-mono text-xs ${active ? "text-primary" : "text-muted-foreground"}`}>0{i + 1}</span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold leading-snug">{m.name}</p>
-                    <span className="mt-2 inline-block rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{m.badge}</span>
+                    <span className="mt-2 inline-block rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{displayBadge}</span>
                   </div>
                 </div>
               </button>
@@ -192,7 +211,7 @@ function Index() {
                 <div>
                   <Video className="mx-auto size-12 text-muted-foreground" />
                   <p className="mt-3 font-semibold">Stream idle</p>
-                  <p className="text-sm text-muted-foreground">Press Start Analysis to run {mod.badge}</p>
+                  <p className="text-sm text-muted-foreground">Press Start Analysis to run {whyContent.badge}</p>
                 </div>
               </div>
             )}
@@ -228,7 +247,16 @@ function Index() {
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-border bg-card p-4">
               <p className="flex items-center gap-1 text-xs text-muted-foreground"><Activity className="size-3" /> {mod.metricLabel}</p>
-              <p className="mt-1 font-mono text-2xl font-semibold">{metric ?? "—"}{moduleId === "proximity" && typeof metric === "number" ? <span className="text-sm text-muted-foreground"> m</span> : null}</p>
+              <p
+                className={`mt-1 whitespace-pre-line font-mono font-semibold ${
+                  isWorkerAlertList ? "text-xs leading-relaxed text-destructive" : "text-2xl"
+                }`}
+              >
+                {metric ?? "—"}
+                {moduleId === "proximity" && typeof metric === "number" ? (
+                  <span className="text-sm text-muted-foreground"> m</span>
+                ) : null}
+              </p>
             </div>
             <div className="rounded-lg border border-border bg-card p-4">
               <p className="flex items-center gap-1 text-xs text-muted-foreground"><Gauge className="size-3" /> FPS</p>
@@ -256,9 +284,9 @@ function Index() {
             </button>
             {whyOpen && (
               <div className="space-y-2 px-4 pb-4 text-sm">
-                <p className="font-mono text-xs text-primary">{mod.badge} — {mod.why.title}</p>
+                <p className="font-mono text-xs text-primary">{whyContent.badge} — {whyContent.title}</p>
                 <ul className="list-disc space-y-1.5 pl-4 text-muted-foreground">
-                  {mod.why.points.map((p) => <li key={p}>{p}</li>)}
+                  {whyContent.points.map((p) => <li key={p}>{p}</li>)}
                 </ul>
               </div>
             )}
